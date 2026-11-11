@@ -1,3 +1,5 @@
 #!/bin/sh
+# Print the current XKB keyboard layout in uppercase (used by dwmblocks-async).
 
-xkb-switch -p | tr '[:lower:]' '[:upper:]'
+layout=$(xkb-switch -p 2>/dev/null) || layout="?"
+printf '%s\n' "$layout" | tr '[:lower:]' '[:upper:]'

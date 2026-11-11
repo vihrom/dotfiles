@@ -1,9 +1,21 @@
-#!/bin/sh
+#!/usr/bin/sh
+# Change the default sink volume or toggle mute, then signal dwmblocks to refresh.
+# Usage: volume-control up|down|mute
+
+SINK="@DEFAULT_AUDIO_SINK@"
+STEP="5%"
+MAX_VOLUME="1.0"
 
 case "$1" in
-    up)   wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ ;;
-    down) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
-    mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    up)   wpctl set-volume -l "$MAX_VOLUME" "$SINK" "${STEP}+" ;;
+    down) wpctl set-volume "$SINK" "${STEP}-" ;;
+    mute) wpctl set-mute "$SINK" toggle ;;
+    *)
+        echo "usage: ${0##*/} up|down|mute" >&2
+        exit 1
+        ;;
 esac
 
-kill -42 $(pidof dwmblocks)
+# Send real-time signal 42 (SIGRTMIN+8 = 34+8) so dwmblocks refreshes the volume block.
+# pkill does not fail loudly if the process is not running.
+pkill -RTMIN+8 dwmblocks 2>/dev/null

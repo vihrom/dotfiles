@@ -1,15 +1,27 @@
 #!/bin/sh
+# Take a screenshot with scrot, save it, and copy it to the clipboard.
+# Usage: screenshot full|select
 
 DIR="$HOME/pics/screenshots"
-mkdir -p "$DIR"
 
+usage() {
+    echo "usage: ${0##*/} full|select" >&2
+    exit 1
+}
+
+case "$1" in
+    full|select) ;;
+    *) usage ;;
+esac
+
+mkdir -p "$DIR" || exit 1
 FILE="$DIR/screenshot_$(date +%Y-%m-%d_%H-%M-%S).png"
 
 case "$1" in
-    full)
-        scrot "$FILE" && xclip -selection clipboard -t image/png -i "$FILE"
-        ;;
-    select)
-        scrot -s "$FILE" && xclip -selection clipboard -t image/png -i "$FILE"
-        ;;
+    full)   scrot "$FILE" ;;
+    select) scrot -s "$FILE" ;;
 esac
+
+# scrot creates no file if the selection was cancelled, so there is nothing to copy
+[ -f "$FILE" ] || exit 1
+xclip -selection clipboard -t image/png -i "$FILE"

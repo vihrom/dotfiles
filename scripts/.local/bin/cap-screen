@@ -1,5 +1,14 @@
-#!/usr/bin/env bash
-FILENAME="${1:-screen_$(date +%Y%m%d_%H%M%S).mp4}"
+#!/usr/bin/sh
+# Record the screen (without audio) to an MP4 file.
+# Usage: cap-screen [output.mp4]
 
-ffmpeg -f x11grab -video_size 1366x768 -framerate 30 -i :0.0 \
-  -c:v libx264 -preset ultrafast -crf 23 "$FILENAME"
+FILENAME="${1:-screen_$(date +%Y%m%d_%H%M%S).mp4}"
+DISPLAY_NAME="${DISPLAY:-:0.0}"
+FRAMERATE=30
+
+# Detect the screen size from xdpyinfo; fall back to 1366x768 if it is unavailable
+SIZE=$(xdpyinfo 2>/dev/null | awk '/dimensions:/ {print $2; exit}')
+SIZE="${SIZE:-1366x768}"
+
+exec ffmpeg -f x11grab -video_size "$SIZE" -framerate "$FRAMERATE" -i "$DISPLAY_NAME" \
+    -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p "$FILENAME"

@@ -1,7 +1,20 @@
-#!/usr/bin/env bash
-FILENAME="${1:-screen_mic_$(date +%Y%m%d_%H%M%S).mp4}"
-MIC="alsa_input.usb-Generalplus_Usb_Audio_Device-00.mono-fallback"
+#!/usr/bin/sh
+# Record the screen with microphone audio to an MP4 file.
+# Usage: [MIC=<pulse-source>] cap-screen-mic [output.mp4]
+# By default the "default" PulseAudio/PipeWire source is used.
+# To pick a specific device, list sources with `pactl list short sources`
+# and pass the name via the MIC environment variable.
 
-ffmpeg -f x11grab -video_size 1366x768 -framerate 30 -i :0.0 \
-  -f pulse -i "$MIC" \
-  -c:v libx264 -preset ultrafast -crf 23 -c:a aac "$FILENAME"
+FILENAME="${1:-screen_mic_$(date +%Y%m%d_%H%M%S).mp4}"
+MIC="${MIC:-default}"
+DISPLAY_NAME="${DISPLAY:-:0.0}"
+FRAMERATE=30
+
+# Detect the screen size from xdpyinfo; fall back to 1366x768 if it is unavailable
+SIZE=$(xdpyinfo 2>/dev/null | awk '/dimensions:/ {print $2; exit}')
+SIZE="${SIZE:-1366x768}"
+
+exec ffmpeg -f x11grab -video_size "$SIZE" -framerate "$FRAMERATE" -i "$DISPLAY_NAME" \
+    -thread_queue_size 512 -f pulse -i "$MIC" \
+    -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p \
+    -c:a aac "$FILENAME"

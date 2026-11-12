@@ -1,110 +1,185 @@
-#!/bin/sh
+#!/usr/bin/env bash
+# Find Git repositories up to MAX_DEPTH levels below the current directory,
+# fetch their default branch, and optionally rebase onto it.
+# Usage: updater [-d|--dry-run]
 
-# Configuration
 LOG_FILE="$HOME/.cache/updater.log"
-export EDITOR="${EDITOR:-vim}"
+EDITOR="${EDITOR:-vim}"
+MAX_DEPTH=3
+DRY_RUN=0
 
-# Save the absolute starting directory
-START_DIR=$(pwd)
+case "$1" in
+    -d|--dry-run) DRY_RUN=1 ;;
+    "") ;;
+    *) echo "usage: ${0##*/} [-d|--dry-run]" >&2; exit 1 ;;
+esac
 
-# Create log directory if it does not exist
 mkdir -p "$(dirname "$LOG_FILE")"
 
-# Target directory is the current directory
-TARGET_DIR="."
-
-printf "Searching for Git repositories recursively in: \033[1;35m%s\033[0m...\n" "$START_DIR"
-
-# Find .git directories up to 3 levels deep
-repos=$(find "$TARGET_DIR" -maxdepth 3 -name ".git" -type d 2>/dev/null)
-
-if [ -z "$repos" ]; then
-    echo "No Git repositories found here."
-    exit 0
-fi
-
-# Log helper function
-log_message() {
-    printf "[%s] %s\n" "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$LOG_FILE"
+# Append a timestamped entry to the log file (nothing is written in dry-run mode)
+log() {
+    [ "$DRY_RUN" -eq 1 ] && return
+    printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$LOG_FILE"
 }
 
-# Process each found repository
-echo "$repos" | while read -r git_dir; do
-    [ -z "$git_dir" ] && continue
+# Print an action that would be taken in dry-run mode
+# $1 = description of the action
+dry() {
+    printf '\033[1;36m[dry-run]\033[0m %s\n' "$1"
+}
+
+# Print the default branch name: origin/HEAD first, then main or master as fallback
+default_branch_of() {
+    local b c
+    b=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
+    b=${b#origin/}
+    if [ -z "$b" ]; then
+        for c in main master; do
+            if git show-ref --verify --quiet "refs/remotes/origin/$c"; then
+                b=$c
+                break
+            fi
+        done
+    fi
+    printf '%s' "$b"
+}
+
+# Abort an in-progress rebase and record why the repository was skipped
+# $1 = repository name, $2 = reason for the log
+abort_rebase() {
+    git rebase --abort
+    printf '\033[1;31mSkipped %s to keep your code safe.\033[0m\n' "$1"
+    log "FAILED: $2 in $1, rebase aborted"
+}
+
+# Process a single repository. Called inside a subshell, so cd does not leak into the loop.
+# $1 = path to the .git directory
+process_repo() {
+    local git_dir=$1 repo_path abs_repo_path repo_name default_branch current_branch
+    local answer conflicted f behind
+    local -a files
 
     repo_path=$(dirname "$git_dir")
-    abs_repo_path=$(cd "$repo_path" && pwd)
+    abs_repo_path=$(cd "$repo_path" && pwd) || return
     repo_name=$(basename "$abs_repo_path")
 
-    printf "\n\033[1;34mChecking %s\033[0m (%s)...\n" "$repo_name" "$abs_repo_path"
-    cd "$abs_repo_path" || continue
+    printf '\n\033[1;34mChecking %s\033[0m (%s)...\n' "$repo_name" "$abs_repo_path"
+    cd "$abs_repo_path" || return
 
-    # Resolve default branch name from local tracking reference
-    default_branch=$(git rev-parse --abbrev-ref origin/HEAD 2>/dev/null | sed 's|^origin/||')
-    default_branch="${default_branch:-master}"
-
-    # Fetch latest changes from upstream
-    git fetch origin "$default_branch" >/dev/null 2>&1
-
-    # Compare local HEAD against upstream tracking branch
-    LOCAL=$(git rev-parse HEAD 2>/dev/null)
-    REMOTE=$(git rev-parse "origin/$default_branch" 2>/dev/null)
-    
-    if [ "$LOCAL" = "$REMOTE" ] || [ -z "$REMOTE" ]; then
-        echo "Up to date."
-        cd "$START_DIR" || exit 1
-        continue
+    # Never touch repositories with uncommitted changes; show what blocks them
+    if [ -n "$(git status --porcelain)" ]; then
+        echo "Uncommitted changes, skipping:"
+        git status --short | sed 's/^/    /'
+        log "SKIPPED: uncommitted changes in $repo_name ($abs_repo_path)"
+        return
     fi
 
-    # Updates found, display recent history
-    printf "\033[1;33mNew updates available for %s\033[0m\n" "$repo_name"
-    echo "New commits upstream:"
-    git log "HEAD..origin/$default_branch" --oneline -n 5
+    default_branch=$(default_branch_of)
+    if [ -z "$default_branch" ]; then
+        echo "Cannot determine default branch, skipping."
+        log "SKIPPED: unknown default branch in $repo_name"
+        return
+    fi
 
-    # Interactive prompt via TTY
-    printf "Pull updates for %s? [y/N]: " "$repo_name"
+    # Only update when checked out on the default branch
+    current_branch=$(git symbolic-ref --quiet --short HEAD)
+    if [ "$current_branch" != "$default_branch" ]; then
+        echo "On '${current_branch:-detached HEAD}', not '$default_branch'. Skipping."
+        return
+    fi
+
+    # Fetch only updates remote-tracking refs, so it is safe in dry-run mode too
+    if ! git fetch --quiet origin "$default_branch"; then
+        printf '\033[1;31mFetch failed, skipping.\033[0m\n'
+        log "FAILED: fetch failed for $repo_name"
+        return
+    fi
+
+    # If origin/<branch> is already contained in HEAD, there is nothing to pull
+    if git merge-base --is-ancestor "origin/$default_branch" HEAD; then
+        echo "Up to date."
+        return
+    fi
+
+    behind=$(git rev-list --count "HEAD..origin/$default_branch")
+    printf '\033[1;33mNew updates available for %s (%s commit(s))\033[0m\n' "$repo_name" "$behind"
+    echo "New commits upstream:"
+    git log --oneline -n 5 "HEAD..origin/$default_branch" | sed 's/^/    /'
+
+    if [ "$DRY_RUN" -eq 1 ]; then
+        dry "would ask to rebase $repo_name onto origin/$default_branch (+$behind commit(s))"
+        return
+    fi
+
+    printf 'Pull updates for %s? [y/N]: ' "$repo_name"
     read -r answer < /dev/tty
-    
     case "$answer" in
-        [Yy]*)
-            ;;
+        [Yy]*) ;;
         *)
             echo "Skipping..."
-            log_message "Skipped update for $repo_name ($abs_repo_path)"
-            cd "$START_DIR" || exit 1
-            continue
+            log "Skipped update for $repo_name ($abs_repo_path)"
+            return
             ;;
     esac
 
     echo "Updating via rebase..."
     if git rebase "origin/$default_branch"; then
-        printf "\033[1;32m%s successfully updated!\033[0m\n" "$repo_name"
-        log_message "SUCCESS: Updated $repo_name to $(git rev-parse --short HEAD)"
-    else
-        printf "\033[1;31mCONFLICT DETECTED in %s\033[0m\n" "$repo_name"
-        echo "Opening $EDITOR to resolve conflicts. Fix, save, and close the editor."
-        log_message "CONFLICT: Rebase conflict hit in $repo_name"
-        
-        conflicted_files=$(git diff --name-only --diff-filter=U)
-        if [ -n "$conflicted_files" ]; then
-            $EDITOR $conflicted_files
-        fi
-
-        echo "Attempting to finish rebase..."
-        git add .
-        if git rebase --continue; then
-            printf "\033[1;32mConflicts resolved! %s updated.\033[0m\n" "$repo_name"
-            log_message "SUCCESS: Resolved conflicts and updated $repo_name"
-        else
-            echo "Rebase failed again. Rolling back to safe state..."
-            git rebase --abort
-            echo "Skipped $repo_name to prevent breaking your code."
-            log_message "FAILED: Rebase aborted for $repo_name due to unresolved conflicts"
-        fi
+        printf '\033[1;32m%s successfully updated!\033[0m\n' "$repo_name"
+        log "SUCCESS: updated $repo_name to $(git rev-parse --short HEAD)"
+        return
     fi
 
-    # Return to the initial search path
-    cd "$START_DIR" || exit 1
-done
+    printf '\033[1;31mCONFLICT detected in %s\033[0m\n' "$repo_name"
+    log "CONFLICT: rebase conflict in $repo_name"
 
-printf "\nDone! Logs saved to \033[1;36m%s\033[0m\n" "$LOG_FILE"
+    # Collect conflicted files into an array so paths with spaces stay intact
+    conflicted=$(git diff --name-only --diff-filter=U)
+    if [ -z "$conflicted" ]; then
+        abort_rebase "$repo_name" "rebase failed without conflicts"
+        return
+    fi
+
+    while IFS= read -r f; do
+        files+=("$f")
+    done <<< "$conflicted"
+
+    echo "Opening $EDITOR to resolve conflicts. Fix, save, and close the editor."
+    "$EDITOR" "${files[@]}" < /dev/tty
+
+    # Refuse to continue if conflict markers were left behind
+    if grep -qE '^(<{7}|>{7})( |$)' -- "${files[@]}"; then
+        echo "Conflict markers are still present."
+        abort_rebase "$repo_name" "conflict markers left in files"
+        return
+    fi
+
+    # Stage only the files that were conflicted, never the whole working tree
+    git add -- "${files[@]}"
+    if GIT_EDITOR=true git rebase --continue; then
+        printf '\033[1;32mConflicts resolved! %s updated.\033[0m\n' "$repo_name"
+        log "SUCCESS: resolved conflicts, updated $repo_name to $(git rev-parse --short HEAD)"
+    else
+        abort_rebase "$repo_name" "rebase --continue failed"
+    fi
+}
+
+START_DIR=$(pwd)
+printf 'Searching for Git repositories in: \033[1;35m%s\033[0m...\n' "$START_DIR"
+
+repos=$(find . -maxdepth "$MAX_DEPTH" -name .git -type d 2>/dev/null)
+if [ -z "$repos" ]; then
+    echo "No Git repositories found here."
+    exit 0
+fi
+
+while IFS= read -r git_dir; do
+    [ -z "$git_dir" ] && continue
+    # Run in a subshell so the cd inside process_repo never affects the loop
+    ( process_repo "$git_dir" )
+done <<< "$repos"
+
+if [ "$DRY_RUN" -eq 1 ]; then
+    printf '\n\033[1;36mDry run finished. No repositories were changed and nothing was logged.\033[0m\n'
+else
+    printf '\nDone! Logs saved to \033[1;36m%s\033[0m\n' "$LOG_FILE"
+fi

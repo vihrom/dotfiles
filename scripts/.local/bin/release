@@ -1,46 +1,71 @@
 #!/bin/sh
+# Create an annotated git tag with a semantic version bump derived from
+# Conventional Commits. Usage: release [-d|--dry-run]
 
-# 1. Determine the log range from the last tag to HEAD
+DRY_RUN=0
+case "$1" in
+    -d|--dry-run) DRY_RUN=1 ;;
+    "") ;;
+    *) echo "usage: ${0##*/} [-d|--dry-run]" >&2; exit 1 ;;
+esac
+
+# 1. Determine the commit range: from the last tag to HEAD
 last_tag=$(git describe --tags --abbrev=0 2>/dev/null)
-[ -z "$last_tag" ] && log_range="HEAD" || log_range="$last_tag..HEAD"
-
-# 2. Analyze commits to determine semantic version bump
-commits=$(git log "$log_range" --format="%s" 2>/dev/null)
-if echo "$commits" | grep -Eq 'BREAKING CHANGE|!'; then
-	bump="major"
-elif echo "$commits" | grep -Eq '^feat'; then
-	bump="minor"
-elif echo "$commits" | grep -Eq '^fix'; then
-	bump="patch"
+if [ -n "$last_tag" ]; then
+    log_range="$last_tag..HEAD"
 else
-	echo "No release-worthy commits found. Skipping."
-	exit 0
+    log_range="HEAD"
 fi
 
-# 3. Parse current version and calculate the new one
-current_version="${last_tag#v}"
+# 2. Determine the semantic version bump from the commits
+subjects=$(git log "$log_range" --no-merges --format='%s' 2>/dev/null)
+bodies=$(git log "$log_range" --no-merges --format='%b' 2>/dev/null)
+
+# Major: "type!:" in the subject, or a "BREAKING CHANGE:" footer in the body
+if printf '%s\n' "$subjects" | grep -Eq '^[a-z]+(\([^)]*\))?!:' ||
+   printf '%s\n' "$bodies" | grep -Eq '^BREAKING[ -]CHANGE:'; then
+    bump="major"
+elif printf '%s\n' "$subjects" | grep -Eq '^feat(\([^)]*\))?:'; then
+    bump="minor"
+elif printf '%s\n' "$subjects" | grep -Eq '^fix(\([^)]*\))?:'; then
+    bump="patch"
+else
+    echo "No release-worthy commits found. Skipping."
+    exit 0
+fi
+
+# 3. Parse the current version and compute the new one
+# Strip the leading "v" and any pre-release/build suffix (e.g. v1.2.3-rc1 -> 1.2.3)
+current_version=$(printf '%s' "$last_tag" | sed 's/^v//; s/[-+].*$//')
 [ -z "$current_version" ] && current_version="0.0.0"
-IFS='.' read -r major minor patch <<-EOF
+
+IFS=. read -r major minor patch <<EOF
 $current_version
 EOF
+major=${major:-0}
+minor=${minor:-0}
+patch=${patch:-0}
 
 case "$bump" in
-	major) major=$((major + 1)); minor=0; patch=0 ;;
-	minor) minor=$((minor + 1)); patch=0 ;;
-	patch) patch=$((patch + 1)) ;;
+    major) major=$((major + 1)); minor=0; patch=0 ;;
+    minor) minor=$((minor + 1)); patch=0 ;;
+    patch) patch=$((patch + 1)) ;;
 esac
 new_version="v$major.$minor.$patch"
 
-# 4. Generate changelog using native git shortlog
-changelog=$(git shortlog "$log_range" --format="* %s (%h)")
+# 4. Build the changelog as a flat list of commits
+changelog=$(git log "$log_range" --no-merges --format='* %s (%h)' 2>/dev/null)
 
-# 5. Handle dry-run mode
-if [ "$1" = "--dry-run" ] || [ "$1" = "-d" ]; then
-	printf -- "--- DRY RUN (%s) ---\n%s\n" "$new_version" "$changelog"
-	exit 0
+# 5. Dry run: print the planned release and exit without tagging
+if [ "$DRY_RUN" -eq 1 ]; then
+    printf -- '--- DRY RUN (%s, %s bump) ---\n%s\n' "$new_version" "$bump" "$changelog"
+    exit 0
 fi
 
-# 6. Create an annotated git tag with the changelog embedded
-git tag -a "$new_version" -m "Release $new_version" -m "$changelog"
+# 6. Create the annotated tag with the changelog in its message
+if ! git tag -a "$new_version" -m "Release $new_version" -m "$changelog"; then
+    echo "Failed to create tag $new_version" >&2
+    exit 1
+fi
 
 echo "Release $new_version created! Run 'git push --tags' to publish."

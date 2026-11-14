@@ -1,18 +1,18 @@
 .PHONY: install root-install uninstall
 
-# ROOT_MODULES = xorg-system nftables # for security purposes it's install as copy file (not symlink)
-MODULES      = bash dwm mutt picom tmux vim xorg zsh scripts user-dirs mime
+TARGET  := $(HOME)
+MODULES := dwm git mutt picom tmux vim xorg zsh scripts user-dirs mime clang-utils mpv
+# Not stowed (optional): bash nginx
 
 install:
-	stow -v ${MODULES}
+	stow -v -R -t $(TARGET) $(MODULES)
 
 root-install:
-	sudo cp -r xorg-system/etc/* /etc/
-	sudo cp -r nftables/etc/* /etc/
-	sudo chown -R root:root /etc/X11/xorg.conf.d/
-	sudo chmod 644 /etc/X11/xorg.conf.d/00-keyboard.conf
-	sudo chown root:root /etc/nftables.conf
-	sudo chmod 600 /etc/nftables.conf
+	sudo install -D -m 644 -o root -g root xorg-system/etc/X11/xorg.conf.d/00-keyboard.conf /etc/X11/xorg.conf.d/00-keyboard.conf
+	sudo install -D -m 600 -o root -g root nftables/etc/nftables.conf /etc/nftables.conf
+	sudo install -D -m 755 -o root -g root acpid/etc/acpi/handler.sh /etc/acpi/handler.sh
+	sudo install -D -m 755 -o root -g root void-maint/usr/local/bin/void-maintenance /usr/local/bin/void-maintenance
+	sudo install -D -m 644 -o root -g root void-maint/etc/logrotate.d/void-maintenance /etc/logrotate.d/void-maintenance
 
 uninstall:
-	stow -v -D ${MODULES}
+	stow -v -D -t $(TARGET) $(MODULES)

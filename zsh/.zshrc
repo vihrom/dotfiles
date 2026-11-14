@@ -65,6 +65,7 @@ fzy-cd-widget() {
     selected=$(find . -type d -not -path '*/.git*' 2>/dev/null | fzy)
     if [[ -n $selected ]]; then
         cd -- "$selected" || return
+        zle reset-prompt
     fi
     zle redisplay
 }

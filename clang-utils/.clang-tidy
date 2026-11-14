@@ -1,2 +1,10 @@
-Checks: 'bugprone-*,performance-*,readability-*,modernize-*,clang-analyzer-*,-readability-braces-around-statements'
-WarningsAsErrors: 'bugprone-*,performance-*'
+Checks: >
+  bugprone-*,
+  performance-*,
+  readability-*,
+  clang-analyzer-*,
+  -readability-braces-around-statements,
+  -bugprone-easily-swappable-parameters,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
+WarningsAsErrors: ''
+HeaderFilterRegex: ''

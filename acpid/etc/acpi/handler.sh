@@ -74,10 +74,10 @@ case "$1" in
     button/lid)
         case "$3" in
             close)
-                # suspend-to-ram
-                logger "LID closed, suspending..."
-                { export DISPLAY=:0.0; export XAUTHORITY=/home/vihrom/.Xauthority; /usr/local/bin/slock; } &
-                    sleep 0.5
+                # lock first, then suspend-to-ram
+                logger "LID closed, locking and suspending..."
+                runuser -u vihrom -- env DISPLAY=:0 XAUTHORITY=/home/vihrom/.Xauthority /usr/local/bin/slock &
+                sleep 1
                 zzz
                 ;;
             open)

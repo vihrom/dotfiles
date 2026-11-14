@@ -1,0 +1,30 @@
+#!/bin/sh
+# Stream an Android phone camera to /dev/video2 via scrcpy (v4l2loopback)
+
+DEV=/dev/video2
+
+if [ ! -e "$DEV" ]; then
+    echo "Error: $DEV not found. Load the module: sudo modprobe v4l2loopback" >&2
+    exit 1
+fi
+
+if [ ! -w "$DEV" ]; then
+    echo "Error: no write permission on $DEV. Check that your user is in the 'video' group." >&2
+    exit 1
+fi
+
+if ! adb devices | awk 'NR>1 && $2=="device" {ok=1} END {exit !ok}'; then
+    echo "Error: phone not found in adb. Enable USB debugging and confirm the prompt on the phone." >&2
+    exit 1
+fi
+
+exec scrcpy \
+    --video-source=camera \
+    --camera-facing=back \
+    --camera-size=1280x720 \
+    --camera-fps=30 \
+    --video-codec=h264 \
+    --video-bit-rate=2M \
+    --no-audio \
+    --no-window \
+    --v4l2-sink="$DEV"

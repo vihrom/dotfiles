@@ -1,24 +1,25 @@
 #!/bin/sh
 
 # Kill existing instances to prevent duplicates
-pkill -u "$USER" -f "xkb-switch -W"
-for app in xss-lock picom pipewire pipewire-pulse wireplumber dwmblocks; do
+for app in xkb-switch xss-lock picom pipewire pipewire-pulse wireplumber dwmblocks; do
 	pkill -u "$USER" -x "$app"
 done
 sleep 0.2
 
-xkb-switch -W | while read -r _; do kill -45 $(pidof dwmblocks); done &
+# Refresh the xkb block (signal 11 = RTMIN+11 = 45) on layout change
+xkb-switch -W | while read -r _; do pkill -45 -u "$USER" -x dwmblocks; done &
 
-xset s 600 600 &
-xset dpms 0 0 900 &
+xset s 600 600
+xset dpms 0 0 900
 xss-lock --transfer-sleep-lock -- slock &
 
-xwallpaper --stretch ~/pics/wallpapers/wallpaper.jpg &
+xwallpaper --stretch ~/pics/wallpapers/wallpaper.png
 picom -b
 
 pipewire &
+sleep 0.5
 pipewire-pulse &
 wireplumber &
 
 dwmblocks &
-(sleep 15 && kill -42 $(pidof dwmblocks)) &
+(sleep 15; pkill -42 -u "$USER" -x dwmblocks) &

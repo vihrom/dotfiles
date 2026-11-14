@@ -21,8 +21,7 @@ alias d='dirs -v'
 alias b='cd -'
 
 # Env
-typeset -U path PATH # This tells Zsh to automatically remove duplicate entries from $PATH
-
+typeset -U path PATH
 export PATH="$HOME/.local/bin:$PATH"
 export EDITOR="vim"
 export LIBVA_DRIVER_NAME=i965
@@ -39,13 +38,11 @@ autoload -Uz compinit && compinit
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
 
-# Fzy integration
+# Fzy widgets
 fzy-file-widget() {
     local selected
     selected=$(find . -type f -not -path '*/.git/*' 2>/dev/null | fzy)
-    if [[ -n $selected ]]; then
-        LBUFFER+=${(q)selected}
-    fi
+    [[ -n $selected ]] && LBUFFER+=${(q)selected}
     zle redisplay
 }
 zle -N fzy-file-widget
@@ -53,11 +50,7 @@ bindkey '^T' fzy-file-widget
 
 fzy-history-widget() {
     local selected
-    selected=$(fc -rl 1 \
-        | sed -E 's/^[[:space:]]*[0-9]+[[:space:]]+//' \
-        | sed 's/\\n/ /g' \
-        | awk '!seen[$0]++' \
-        | fzy)
+    selected=$(fc -rl 1 | sed -E 's/^[[:space:]]*[0-9]+[[:space:]]+//' | awk '!seen[$0]++' | fzy)
     if [[ -n $selected ]]; then
         BUFFER=$selected
         CURSOR=${#BUFFER}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Regenerate pkgs.txt from manually installed Void packages (no versions).
+set -eu
+
+dir=$(cd "$(dirname "$0")" && pwd)
+out="$dir/pkgs.txt"
+
+xbps-query -m | sed -E 's/-[^-]+$//' | sort -u > "$out"
+
+printf 'wrote %s (%s packages)\n' "$out" "$(wc -l < "$out")"

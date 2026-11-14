@@ -20,7 +20,6 @@ alternative_order text/plain text/enriched text/html
 macro index \cb "<pipe-message>urlscan<Enter>" "call urlscan"
 macro pager \cb "<pipe-message>urlscan<Enter>" "call urlscan"
 
-
 source ~/.config/mutt/.mutt-secrets
 # set from      = "user@gmail.com"
 # set realname  = "john doe"
@@ -28,4 +27,3 @@ source ~/.config/mutt/.mutt-secrets
 # set imap_pass = `pass show mail`
 # set smtp_url  = "smtps://user%40gmail.com@smtp.gmail.com:465"
 # set smtp_pass = `pass show mail`
-

@@ -1,4 +1,4 @@
-#!/usr/bin/sh
+#!/bin/sh
 # Record the screen (without audio) to an MP4 file.
 # Usage: cap-screen [output.mp4]
 

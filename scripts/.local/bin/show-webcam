@@ -1,4 +1,4 @@
-#!/usr/bin/sh
+#!/bin/sh
 # Show the webcam in a small always-on-top mpv window.
 # Usage: show-webcam [/dev/videoN]
 

@@ -1,4 +1,4 @@
-#!/usr/bin/sh
+#!/bin/sh
 # Record the screen with microphone audio to an MP4 file.
 # Usage: [MIC=<pulse-source>] cap-screen-mic [output.mp4]
 # By default the "default" PulseAudio/PipeWire source is used.

@@ -1,5 +1,12 @@
 #!/bin/sh
-# Print the default sink volume as a percentage, or MUTED (used by dwmblocks-async).
+# Handle mouse buttons, then print the default sink volume as a percentage, or MUTED (used by dwmblocks-async).
+
+# Mouse buttons: 4 = wheel up, 5 = wheel down, 1 = left click.
+case "$BLOCK_BUTTON" in
+    4) volume-control up ;;
+    5) volume-control down ;;
+    1) volume-control mute ;;
+esac
 
 out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
 if [ -z "$out" ]; then

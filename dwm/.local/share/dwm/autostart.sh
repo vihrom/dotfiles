@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Kill existing instances to prevent duplicates
-for app in xkb-switch xss-lock picom pipewire pipewire-pulse wireplumber dwmblocks; do
+for app in xkb-switch xss-lock picom pipewire pipewire-pulse wireplumber dwmblocks volume-watch; do
 	pkill -u "$USER" -x "$app"
 done
 sleep 0.2
@@ -20,6 +20,7 @@ pipewire &
 sleep 0.5
 pipewire-pulse &
 wireplumber &
+~/.local/bin/volume-watch &
 
 dwmblocks &
 (sleep 15; pkill -42 -u "$USER" -x dwmblocks) &

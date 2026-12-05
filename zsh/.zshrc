@@ -20,17 +20,6 @@ alias c='clear'
 alias d='dirs -v'
 alias b='cd -'
 
-# Env
-typeset -U path PATH
-export PATH="$HOME/.local/bin:$PATH"
-export EDITOR="vim"
-export LIBVA_DRIVER_NAME=i965
-
-export NNN_PLUG='p:preview-tui;m:nmount;i:imgview;'
-export NNN_FIFO=/tmp/nnn.fifo
-export NNN_PREVIEWIMGPROG=ueberzug
-export NNN_TERMINAL=st
-
 bindkey -e
 
 # Completions

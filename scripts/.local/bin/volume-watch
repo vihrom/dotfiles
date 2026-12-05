@@ -1,0 +1,13 @@
+#!/bin/sh
+# Watches PulseAudio/PipeWire events and signals dwmblocks when the default sink changes.
+SIGNAL=8
+PROC=dwmblocks
+
+pactl subscribe 2>/dev/null | while read -r line; do
+    case "$line" in
+        *"on server"*|*"on sink"*)
+            # Refresh the volume block when the default device or its volume/mute changes
+            pkill -RTMIN+"$SIGNAL" "$PROC"
+            ;;
+    esac
+done

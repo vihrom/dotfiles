@@ -1,6 +1,7 @@
 Bear
 ImageMagick
 MesaLib-devel
+SDL2-devel
 alsa-lib-devel
 android-udev-rules
 audacity
@@ -22,9 +23,11 @@ fontconfig-devel
 freetype-devel
 fzy
 gdb
+gimp
 git
 go
 grub
+lf
 libX11-devel
 libXcursor-devel
 libXft-devel
@@ -33,6 +36,7 @@ libXinerama-devel
 libXrandr-devel
 liberation-fonts-ttf
 libsanitizer
+libsanitizer-devel
 libva-intel-driver
 libva-utils
 libwebp-devel
@@ -48,9 +52,12 @@ nerd-fonts-symbols-ttf
 nftables
 nginx
 nnn
+noto-fonts-emoji
 nsxiv
 obs
 obs-plugin-browser-bin
+openjdk17
+openssl-devel
 pass
 picom
 pipewire
@@ -79,6 +86,7 @@ v4l2loopback
 valgrind
 vim-x11
 w3m
+wine
 wireplumber
 xcb-util-devel
 xclip
@@ -95,5 +103,6 @@ yt-dlp
 zathura
 zathura-djvu
 zathura-pdf-mupdf
+zip
 zramen
 zsh

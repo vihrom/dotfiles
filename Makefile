@@ -1,4 +1,4 @@
-.PHONY: install root-install uninstall
+.PHONY: install pkgs-install root-install uninstall
 
 TARGET  := $(HOME)
 MODULES := dwm git mutt picom tmux vim xorg zsh scripts user-dirs mime clang-utils mpv
@@ -6,6 +6,9 @@ MODULES := dwm git mutt picom tmux vim xorg zsh scripts user-dirs mime clang-uti
 
 install:
 	stow -v -R -t $(TARGET) $(MODULES)
+
+pkgs-install:
+	sudo xbps-install -S $$(cat pkgs.txt)
 
 root-install:
 	sudo install -D -m 644 -o root -g root xorg-system/etc/X11/xorg.conf.d/00-keyboard.conf /etc/X11/xorg.conf.d/00-keyboard.conf

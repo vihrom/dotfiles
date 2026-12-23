@@ -1,5 +1,6 @@
 #!/bin/sh
 # Watches PulseAudio/PipeWire events and signals dwmblocks when the default sink changes.
+
 SIGNAL=8
 PROC=dwmblocks
 

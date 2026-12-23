@@ -1,5 +1,6 @@
 #!/bin/sh
 # Regenerate pkgs.txt from manually installed Void packages (no versions).
+
 set -eu
 
 dir=$(cd "$(dirname "$0")" && pwd)

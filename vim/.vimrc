@@ -47,3 +47,24 @@ set background=light
 # Easy-align
 xmap ga <Plug>(EasyAlign)
 nmap ga <Plug>(EasyAlign)
+# Cscope
+if has('cscope')
+    set csprg=/usr/bin/cscope
+    set csto=0
+    set cst
+    set nocsverb
+
+    var cs_db = filereadable('cscope.out') ? 'cscope.out' : findfile('cscope.out', '.;')
+    if !empty(cs_db)
+        execute 'cs add ' .. fnameescape(cs_db)
+    endif
+    set csverb
+
+    nnoremap <leader>cs <cmd>execute 'cs find s ' .. expand('<cword>')<CR>
+    nnoremap <leader>cg <cmd>execute 'cs find g ' .. expand('<cword>')<CR>
+    nnoremap <leader>cc <cmd>execute 'cs find c ' .. expand('<cword>')<CR>
+    nnoremap <leader>cd <cmd>execute 'cs find d ' .. expand('<cword>')<CR>
+    nnoremap <leader>ct <cmd>execute 'cs find t ' .. expand('<cword>')<CR>
+    nnoremap <leader>cf <cmd>execute 'cs find f ' .. expand('<cfile>')<CR>
+endif
+

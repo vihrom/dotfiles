@@ -1,63 +1,82 @@
 #!/bin/sh
-# Void Linux System Maintenance: Upgrade & Clean
-LOCKFILE="/var/run/void-maintenance.lock"
-exec 9> "$LOCKFILE"
+# Void Linux weekly maintenance: upgrade, clean cache and orphans, purge old kernels.
+
+set -u
+
+LOG_FILE=/var/log/void-maintenance.log
+LOCKFILE=/run/void-maintenance.lock
+export PATH="/usr/bin:/usr/sbin:/bin:/sbin"
+
+log() {
+    printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >>"$LOG_FILE" || exit 1
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "void-maintenance: must run as root" >&2
+    exit 1
+fi
+
+exec 9>"$LOCKFILE"
 if ! flock -n 9; then
-    echo "Maintenance is already running. Exiting."
+    log "SKIP: another maintenance run is in progress"
     exit 0
 fi
 
-LOG_FILE="/var/log/void-maintenance.log"
+tmp=$(mktemp) || { log "ERROR: mktemp failed"; exit 1; }
+trap 'rm -f "$tmp"' EXIT
 
-# Set strict safe PATH for system utilities
-export PATH="/usr/bin:/usr/sbin:/bin:/sbin"
+status=0
+log "START: weekly maintenance"
+space_before=$(df -P / | awk 'NR==2 {print $4}')
 
-# Log helper to capture current timestamp without spawning multiple date forks
-log_task() {
-	printf "[%s] %s\n" "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$LOG_FILE"
-}
-
-log_task "STARTING WEEKLY SYSTEM MAINTENANCE"
-
-# Measure disk space using portable POSIX format (-P) to ensure 4th column is always Available space
-SPACE_BEFORE=$(df -P / | awk 'NR==2 {print $4}')
-TMP_UPGRADE_LOG=$(mktemp)
-
-# 1. System Upgrade
-echo "  [XBPS] Syncing repositories and upgrading packages..." >> "$LOG_FILE"
-if xbps-install -Suy > "$TMP_UPGRADE_LOG" 2>&1; then
-	if grep -Eq "configured|installed|unpacked" "$TMP_UPGRADE_LOG"; then
-		log_task "SUCCESS: System upgrade completed. Packages updated:"
-		grep -E "configured|installed|unpacked" "$TMP_UPGRADE_LOG" >> "$LOG_FILE"
-	else
-		log_task "SUCCESS: System upgrade completed. No new updates available."
-	fi
+# 1. Upgrade. Full output goes to the log, so nothing is lost to fragile parsing.
+log "XBPS: syncing and upgrading"
+if xbps-install -Suy >"$tmp" 2>&1; then
+    cat "$tmp" >>"$LOG_FILE"
+    log "OK: upgrade finished"
 else
-	log_task "ERROR: Error occurred during system upgrade."
-	cat "$TMP_UPGRADE_LOG" >> "$LOG_FILE"
-fi
-rm -f "$TMP_UPGRADE_LOG"
-
-# 2. Clean old packages and orphans
-echo "  [XBPS] Removing obsolete cached packages and orphans..." >> "$LOG_FILE"
-if xbps-remove -Ooy >> "$LOG_FILE" 2>&1; then
-	log_task "SUCCESS: XBPS cache and orphans cleared."
-else
-	log_task "ERROR: Error occurred during XBPS cleanup."
+    cat "$tmp" >>"$LOG_FILE"
+    log "ERROR: upgrade failed"
+    status=1
 fi
 
-# 3. Clean old kernels
-echo "  [KERNEL] Purging unused Linux kernels..." >> "$LOG_FILE"
-if vkpurge rm all >> "$LOG_FILE" 2>&1; then
-	log_task "SUCCESS: Old kernels purged."
+# 2. Clean cache and orphans.
+log "XBPS: cleaning cache and orphans"
+if xbps-remove -Ooy >>"$LOG_FILE" 2>&1; then
+    log "OK: cache and orphans cleared"
 else
-	log_task "ERROR: Error occurred during kernel purge."
+    log "ERROR: cache cleanup failed"
+    status=1
 fi
 
-# Calculate total space saved
-SPACE_AFTER=$(df -P / | awk 'NR==2 {print $4}')
-FREED_MB=$(( (SPACE_AFTER - SPACE_BEFORE) / 1024 ))
+# 3. Kernels: keep the running one and the newest other one as fallback.
+#    `vkpurge list` shows only non-running kernels, so the newest entry there is the fallback.
+log "KERNEL: purging old kernels"
+old=$(vkpurge list 2>>"$LOG_FILE" | grep -E '^[0-9]' | sort -V | head -n -1)
+if [ -z "$old" ]; then
+    log "OK: no old kernels to purge"
+else
+    for k in $old; do
+        if vkpurge rm "$k" >>"$LOG_FILE" 2>&1; then
+            log "OK: removed kernel $k"
+        else
+            log "ERROR: failed to remove kernel $k"
+            status=1
+        fi
+    done
+fi
 
-log_task "Maintenance tasks finished!"
-printf "SUMMARY: Disk space delta: %d MB.\n" "$FREED_MB" >> "$LOG_FILE"
-echo "--------------------------------------------------" >> "$LOG_FILE"
+# 4. Reboot notice: if an installed kernel is newer than the running one.
+running=$(uname -r)
+newest=$(printf '%s\n%s\n' "$running" "$(vkpurge list 2>/dev/null)" | grep -E '^[0-9]' | sort -V | tail -n 1)
+if [ "$newest" != "$running" ]; then
+    log "NOTICE: reboot required (running $running, installed $newest)"
+fi
+
+space_after=$(df -P / | awk 'NR==2 {print $4}')
+delta_mb=$(( (space_after - space_before) / 1024 ))
+log "SUMMARY: free space change ${delta_mb} MB (negative means growth)"
+log "FINISH: status=$status"
+echo "--------------------------------------------------" >>"$LOG_FILE"
+
+exit "$status"

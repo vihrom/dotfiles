@@ -36,6 +36,7 @@ Plug 'tpope/vim-vinegar'
 Plug 'tpope/vim-sleuth'
 Plug 'junegunn/vim-easy-align'
 Plug 'powerman/vim-plugin-ruscmd'
+Plug 'bfrg/vim-fzy'
 plug#end()
 
 packadd! editorconfig
@@ -47,6 +48,7 @@ set background=light
 # Easy-align
 xmap ga <Plug>(EasyAlign)
 nmap ga <Plug>(EasyAlign)
+
 # Cscope
 if has('cscope')
     set csprg=/usr/bin/cscope
@@ -68,3 +70,18 @@ if has('cscope')
     nnoremap <leader>cf <cmd>execute 'cs find f ' .. expand('<cfile>')<CR>
 endif
 
+# Fzy
+g:fzy = {
+    findcmd: 'rg --files',
+    grepcmd: 'rg --line-number --no-heading --color=never',
+    grepformat: '%f:%l:%m',
+    popupwin: true,
+}
+
+nnoremap <leader>f <cmd>FzyFind<CR>
+nnoremap <leader>b <cmd>FzyBuffer<CR>
+nnoremap <leader>o <cmd>FzyOldfiles<CR>
+nnoremap <leader>t <cmd>FzyTjump<CR>
+nnoremap <leader>h <cmd>FzyHelp<CR>
+nnoremap <leader>g :FzyGrep 
+nnoremap <leader>* <cmd>execute 'FzyGrep ' .. expand('<cword>')<CR>

@@ -14,6 +14,7 @@ set number
   \ signcolumn=yes
   \ lazyredraw
   \ tags=./tags;,tags;
+  \ shell=/bin/sh
 
 # Search
 set hlsearch incsearch ignorecase smartcase

@@ -5,6 +5,7 @@
 #       modify it to not use /sys
 
 # $1 should be + or - to step up or down the brightness.
+
 step_backlight() {
     for backlight in /sys/class/backlight/*/; do
         [ -d "$backlight" ] || continue

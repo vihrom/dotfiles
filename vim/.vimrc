@@ -72,8 +72,8 @@ endif
 
 # Fzy
 g:fzy = {
-    findcmd: 'rg --files',
-    grepcmd: 'rg --line-number --no-heading --color=never',
+    findcmd: 'find . -type f -not -path "*/.*"',
+    grepcmd: 'grep -rniI --exclude-dir=".*" --color=never',
     grepformat: '%f:%l:%m',
     popupwin: true,
 }
